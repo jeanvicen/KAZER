@@ -26,6 +26,7 @@ from kazer.brain.model_provider import (
     build_provider,
     parse_tier,
 )
+from kazer.chat.documents import render_pdf
 from kazer.config.settings import Settings
 from kazer.security.secrets import SecretProvider
 from tests.test_chat import Env, send
@@ -448,3 +449,54 @@ def test_a_prompt_too_big_for_thinking_room_goes_to_a_roomier_model(groq_url: st
         system="x" * 16_000, turns=(Turn("user", (Part("text", "Crie um app completo"),)),)
     )
     assert _answer(p, big) == "resposta de meta-llama/llama-4-scout-17b-16e-instruct"
+
+
+
+def test_chat_upload_falls_back_to_local_pdf_text_before_groq(
+    groq_url: str, tmp_path: Path
+) -> None:
+    """PDF aceito e extraído antes do pedido; Groq nunca recebe documento bruto."""
+    from tests.test_chat import PNG
+
+    p = provider(groq_url, tiers={"baixo": "pdf-fallback-integration"})
+    env = Env(tmp_path, p)
+    pdf = render_pdf("# Relatório\nO dado é 42%.")
+    with env.client() as client:
+        env.signed_in(client, "pdf-reader@example.com")
+        uploaded = client.post(
+            "/api/attachments",
+            content=pdf,
+            headers={"Content-Type": "application/pdf", "X-File-Name": "relatorio.pdf"},
+        )
+        assert uploaded.status_code == 201, uploaded.text
+        attachment = uploaded.json()["attachment"]
+
+        # A correção de PDF não enfraquece a checagem de imagens.
+        image = client.post(
+            "/api/attachments",
+            content=PNG,
+            headers={"Content-Type": "image/png", "X-File-Name": "foto.png"},
+        )
+        assert (image.status_code, image.json()["error"]) == (415, "images_unavailable")
+
+        response = client.post(
+            "/api/chat",
+            json={
+                "content": "Resuma o PDF",
+                "client_id": "pdf-fallback-integration-1",
+                "attachments": [attachment["id"]],
+            },
+        )
+        assert response.status_code == 200, response.text
+        chat_body = next(
+            body
+            for body in reversed(Groq.seen)
+            if any(
+                message.get("role") == "user"
+                and "O dado é 42%." in str(message.get("content"))
+                for message in body["messages"]
+            )
+        )
+        prompt = json.dumps(chat_body["messages"], ensure_ascii=False)
+        assert "O dado é 42%." in prompt
+        assert "application/pdf" not in prompt

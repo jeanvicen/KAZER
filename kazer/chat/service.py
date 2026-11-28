@@ -1246,7 +1246,9 @@ class ChatService:
             self._uploads.delete(user_id, attachment_id)
 
     def delete_all(self, user_id: str) -> None:
-        """Apaga todo o histórico da conta."""
+        """Apaga todo o histórico da conta e interrompe respostas ainda em andamento."""
+        if self._hub is not None:
+            self._hub.cancel_user(user_id)
         for attachment_id in self._store.delete_all_conversations(user_id):
             self._uploads.delete(user_id, attachment_id)
 
@@ -1455,8 +1457,9 @@ class ChatService:
                 raise ChatError("attachment_invalid", 400)
             if attachment.kind == "image" and not (caps and caps.images):
                 raise ChatError("images_unavailable", 400)
-            if attachment.kind == "pdf" and not (caps and caps.documents):
-                raise ChatError("documents_unavailable", 400)
+            # PDFs também podem ser lidos localmente (pypdf) quando o provedor
+            # efetivo não aceita documentos nativos. A montagem do contexto
+            # decide entre documento nativo e texto extraído.
         return unique
 
     def send(self, user_id: str, data: dict[str, Any]) -> tuple[Exchange, LiveGeneration | None]:

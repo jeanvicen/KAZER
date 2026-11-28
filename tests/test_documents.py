@@ -3,7 +3,7 @@
 import io
 import zipfile
 
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 
 from kazer.brain.model_provider import Part
 from kazer.chat import context, extract
@@ -108,3 +108,41 @@ def test_more_than_100_abilities_turn_on_by_themselves() -> None:
         memories=[], web_search=False, question="me explica como funciona um motor",
     )
     assert "Explicar como professor" in prompt
+
+
+def test_pdf_remains_native_for_a_provider_that_supports_documents() -> None:
+    pdf = render_pdf("# Conteúdo nativo")
+    attachment = Attachment(
+        id="a" * 20, user_id="u", message_id="m", kind="pdf",
+        media_type="application/pdf", name="nativo.pdf", size=len(pdf), created_at=0,
+    )
+    message = Message(
+        id="m", conversation_id="c", seq=1, role="user", content="leia", thinking="",
+        status="complete", error_code=None, stop_reason=None, options={}, created_at=0,
+        finished_at=0, attachments=(attachment,),
+    )
+    turns = context.build_turns([message], lambda _a: pdf, images=False, documents=True)
+    document = next(part for part in turns[0].parts if part.kind == "document")
+    assert document.media_type == "application/pdf" and document.data == pdf
+
+
+def test_pdf_without_extractable_text_is_honest_and_does_not_claim_ocr() -> None:
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    pdf = buffer.getvalue()
+    attachment = Attachment(
+        id="a" * 20, user_id="u", message_id="m", kind="pdf",
+        media_type="application/pdf", name="escaneado.pdf", size=len(pdf), created_at=0,
+    )
+    message = Message(
+        id="m", conversation_id="c", seq=1, role="user", content="resuma", thinking="",
+        status="complete", error_code=None, stop_reason=None, options={}, created_at=0,
+        finished_at=0, attachments=(attachment,),
+    )
+    turns = context.build_turns([message], lambda _a: pdf, images=False, documents=False)
+    texts = [part.text for part in turns[0].parts if part.kind == "text"]
+    assert any(
+        "Não há OCR" in text and "não foi possível extrair texto" in text for text in texts
+    )

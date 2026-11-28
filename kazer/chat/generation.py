@@ -264,6 +264,17 @@ class GenerationHub:
         live.cancel.cancel()
         return True
 
+    def cancel_user(self, user_id: str) -> None:
+        """Interrompe apenas as gerações ativas da conta que está apagando o histórico."""
+        with self._lock:
+            lives = [
+                live
+                for live in self._live.values()
+                if live.user_id == user_id and not live.done
+            ]
+        for live in lives:
+            live.cancel.cancel()
+
     def skip(self, user_id: str, reply_id: str) -> bool:
         """Pula a pesquisa em andamento da própria conta (a resposta continua)."""
         live = self.get(user_id, reply_id)
