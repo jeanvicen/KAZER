@@ -430,23 +430,33 @@ def build_turns(
                 data = load(attachment)
                 if data is not None:
                     parts.append(Part("image", media_type=attachment.media_type, data=data))
-            elif attachment.kind == "pdf" and recent and documents:
-                data = load(attachment)
-                if data is not None:
-                    parts.append(Part("document", media_type=attachment.media_type, data=data))
             elif attachment.kind in ("pdf", "file") and recent:
-                # O modelo não lê o arquivo direto: vai o texto extraído.
+                # O provedor efetivo decide: documento nativo se suportado;
+                # senão, extração textual local (sem OCR).
                 data = load(attachment)
-                text = extract.text_of(attachment.kind, attachment.name, data) if data else ""
-                parts.append(
-                    Part(
-                        "text",
-                        text=f"Arquivo anexado: {attachment.name}\n```\n{text}\n```"
-                        if text
-                        else f"[Anexo {attachment.name}: não foi possível ler o texto deste"
-                        " arquivo (pode ser escaneado ou protegido)]",
+                if data is None:
+                    parts.append(
+                        Part(
+                            "text",
+                            text=f"[Anexo {attachment.name}: não foi possível acessar o arquivo]",
+                        )
                     )
-                )
+                elif attachment.kind == "pdf" and documents:
+                    parts.append(
+                        Part("document", media_type=attachment.media_type, data=data)
+                    )
+                else:
+                    text = extract.text_of(attachment.kind, attachment.name, data)
+                    parts.append(
+                        Part(
+                            "text",
+                            text=f"Arquivo anexado: {attachment.name}\n```\n{text}\n```"
+                            if text
+                            else f"[Anexo {attachment.name}: não foi possível extrair texto."
+                            " Não há OCR; o arquivo pode ser escaneado, protegido ou não conter"
+                            " texto selecionável.]",
+                        )
+                    )
             else:
                 parts.append(Part("text", text=f"[Anexo anterior: {attachment.name}]"))
         if message.content:

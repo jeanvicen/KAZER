@@ -350,6 +350,66 @@ def test_conversations_are_isolated_between_accounts(make_env: Callable[..., Env
         assert ana.get(f"/api/conversations/{conversation_id}").status_code == 200
 
 
+def test_clearing_history_stops_only_that_accounts_active_replies(
+    make_env: Callable[..., Env],
+) -> None:
+    """Apagar o histórico cancela a geração própria sem afetar outras contas."""
+    hold = threading.Event()
+    provider = FakeProvider(hold=hold)
+    env = make_env(provider)
+    results: dict[str, list[dict[str, Any]]] = {}
+    failures: dict[str, BaseException] = {}
+    done = {name: threading.Event() for name in ("ana", "bia")}
+
+    def send_in_background(name: str, client: TestClient) -> None:
+        try:
+            results[name] = send(client, f"Mensagem de {name}")
+        except BaseException as exc:  # repassa a falha da thread no teste principal
+            failures[name] = exc
+        finally:
+            done[name].set()
+
+    with (
+        env.client() as ana,
+        env.client() as bia,
+        env.client() as ana_control,
+        env.client() as bia_check,
+    ):
+        env.signed_in(ana, "ana@example.com")
+        env.signed_in(bia, "bia@example.com")
+        ana_control.cookies.update(ana.cookies)
+        bia_check.cookies.update(bia.cookies)
+        ana_thread = threading.Thread(target=send_in_background, args=("ana", ana))
+        bia_thread = threading.Thread(target=send_in_background, args=("bia", bia))
+        ana_thread.start()
+        bia_thread.start()
+        try:
+            deadline = time.monotonic() + 3
+            while len(chat_requests(provider)) < 2 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert len(chat_requests(provider)) == 2, "as duas respostas devem estar ativas"
+
+            cleared = ana_control.post("/api/conversations/clear", json={"confirm": True})
+            assert cleared.status_code == 200
+            assert ana_control.get("/api/conversations").json()["items"] == []
+            assert done["ana"].wait(2), "a resposta da Ana deve parar ao apagar"
+            assert not done["bia"].wait(0.1), "a exclusão da Ana não pode cancelar a Bia"
+
+            hold.set()
+            assert done["bia"].wait(3), "liberar o provedor deve concluir a resposta da Bia"
+            assert "ana" not in failures and "bia" not in failures
+            assert results["ana"][-1]["reply"]["status"] == "stopped"
+            assert results["bia"][-1]["reply"]["status"] == "complete"
+            assert len(bia_check.get("/api/conversations").json()["items"]) == 1
+            # A thread cancelada não recria histórico depois da exclusão.
+            assert ana_control.get("/api/conversations").json()["items"] == []
+        finally:
+            hold.set()
+            ana_thread.join(timeout=3)
+            bia_thread.join(timeout=3)
+            assert not ana_thread.is_alive() and not bia_thread.is_alive()
+
+
 def test_attachments_are_validated_private_and_sent(make_env: Callable[..., Env]) -> None:
     provider = FakeProvider()
     env = make_env(provider)
