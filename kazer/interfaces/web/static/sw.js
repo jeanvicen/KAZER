@@ -3,7 +3,7 @@
 // Nunca guarda nada de /api/: conversas, anexos e sessão não ficam em cache.
 // Rede primeiro: com internet, cada deploy novo aparece na hora.
 
-const CACHE = "kazer-shell-v30";
+const CACHE = "kazer-shell-v31";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -12,6 +12,7 @@ const SHELL = [
   "/assets/refine.css",
   "/assets/aviso.css",
   "/assets/pplx.css",
+  "/assets/polish.css",
   "/assets/app.js",
   "/assets/aviso.js",
   "/assets/dom.js",
