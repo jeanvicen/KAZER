@@ -1,0 +1,129 @@
+/* KAZER — camada de acabamento (2026-12).
+ *
+ * Carregada depois de pplx.css. Só forma, nenhum comportamento, e nada é
+ * removido: cada regra apenas refina o que já existe, puxando a tela de
+ * conversa para a marca (obsidiana com ouro champanhe, docs/brand.md).
+ * Usa as variáveis de destaque (--pp-accent*), então segue a cor escolhida
+ * em Configurações (dourado ou turquesa) e o tema claro. Para desfazer,
+ * basta tirar o <link> deste arquivo do index.html. */
+
+/* ---------- Tela inicial ---------- */
+
+/* Um brilho quente e discreto atrás do nome, como luz de abajur. */
+html.in-chat .pane.is-empty {
+  background-image:
+    radial-gradient(42rem 26rem at 50% 30%, var(--pp-accent-soft), transparent 70%),
+    radial-gradient(60rem 40rem at 50% 120%, rgb(255 255 255 / 0.025), transparent 70%);
+}
+
+/* O nome ganha um degradê do branco para o ouro, sem perder a leitura. */
+html.in-chat .pane.is-empty .empty__word {
+  background: linear-gradient(180deg, var(--c-text) 35%, color-mix(in srgb, var(--pp-accent) 70%, var(--c-text)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 6px 22px var(--pp-accent-soft));
+}
+
+html.in-chat .pane.is-empty .greeting__a {
+  color: var(--c-text-2);
+}
+
+/* Aviso de modelo: cartão calmo em vez de caixa preta. */
+html.in-chat .empty__note {
+  border: 1px solid var(--pp-line-2);
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--c-surface) 70%, transparent);
+  color: var(--c-text-2);
+  box-shadow: 0 12px 30px -22px rgb(0 0 0 / 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Sugestões: fio fino que acende na cor de destaque. */
+html.in-chat .starter {
+  border: 1px solid var(--pp-line);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+html.in-chat .starter:hover {
+  border: 1px solid var(--pp-accent-line);
+  transform: translateY(-1px);
+}
+
+/* ---------- Campo de pergunta ---------- */
+
+html.in-chat .composer__box {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%),
+    var(--composer-bg);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.04) inset,
+    0 18px 40px -24px rgb(0 0 0 / 0.85);
+  transition: border-color 180ms ease, box-shadow 220ms ease;
+}
+
+/* Seletor de modelo: pílula visível, para parecer o botão que é. */
+html.in-chat .composer .chip {
+  gap: 0.4rem;
+  padding: 0 0.75rem;
+  background: var(--wash);
+  box-shadow: 0 0 0 1px var(--pp-line) inset;
+}
+
+html.in-chat .composer .chip:hover {
+  background: var(--wash-strong);
+  box-shadow: 0 0 0 1px var(--pp-line-2) inset;
+}
+
+html.in-chat .composer .chip__model {
+  color: var(--c-text);
+}
+
+html.in-chat .composer .chip__effort {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+/* ---------- Conversa ---------- */
+
+/* O texto que rola some suave sob a barra do topo, sem corte seco. */
+html.in-chat .pane:not(.is-empty) .thread {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.25rem);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 1.25rem);
+}
+
+html.in-chat .topbar__title {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Gaveta ---------- */
+
+/* Item ativo: o ícone acende na cor de destaque. */
+html.in-chat .drawer__item.is-active .icon {
+  color: var(--accent-text);
+}
+
+html.in-chat .drawer__item {
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+/* Avatar com o mesmo ouro metálico do botão de entrar. */
+html.in-chat .account__avatar {
+  background: var(--gradient-gold-button, var(--pp-accent));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08) inset, 0 4px 12px -6px var(--pp-accent-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.in-chat .starter,
+  html.in-chat .composer__box,
+  html.in-chat .drawer__item {
+    transition: none;
+  }
+
+  html.in-chat .starter:hover {
+    transform: none;
+  }
+}
